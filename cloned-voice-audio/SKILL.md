@@ -122,10 +122,13 @@ step's output.
      from the reference, and that can be 15% off.
    - Intonation: `--expand KEY ≈ real_spread / synth_spread`, and a little above when the user
      says it sounds flat. Typical values are 1.15–1.3.
-8. **Check.** Run `check.py out/` until every line is PASS: clicks, pause noise, loudness spread,
-   backchannels running over speech, ASR round trip. Its INFO line gives the length and the number
-   of turns, backchannels and interrupted turns. Don't filter its output with `grep -v warn`; that
-   hides the WARN lines. Then hand over `out/mix.m4a`. Say what you measured, and what only their
+8. **Check.** Run `check.py out/`: clicks, pause noise, loudness spread, backchannels running over
+   speech, ASR round trip. Its INFO line gives the length and the number of turns, backchannels
+   and interrupted turns. Exit 0 means every line is PASS, 1 a WARN to fix, 2 it could not run
+   (no `timeline.json`, no `--lang`). A non-zero exit is not done. Fix only what a WARN names
+   (re-render that line, re-pace, re-mix) and run it again; if two runs in a row do not lower the
+   number of WARN lines, stop and report the remaining WARN lines to the user as printed. Don't
+   filter its output with `grep -v warn`; that hides the WARN lines. Then hand over `out/mix.m4a`. Say what you measured, and what only their
    ears can judge: likeness, emotion, the laugh, naturalness.
 
 ## Script format and writing rules
@@ -214,6 +217,8 @@ If you write your own assembler, these break it:
 - About to split a long turn into sentences to "keep intonation": generate it whole.
 - About to use a one-word backchannel or a `[laughter]` tag: use a carrier phrase or text.
 - About to judge "it sounds natural" without `check.py` and `style.py` output: measure it.
+- About to call the audio done while `check.py` exited non-zero: it is not done; report the WARN
+  lines.
 - About to normalise only the final mix: normalise each track first.
 - About to measure pitch spread on a whole track: measure turns.
 - About to re-render with a new `--pace` into the same folder: use a new `--out`.

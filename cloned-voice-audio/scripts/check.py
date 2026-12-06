@@ -1,4 +1,5 @@
 """Check an assembled dialogue before anyone listens to it. Prints PASS / WARN lines.
+Exits 0 when every line is PASS, 1 on any WARN, 2 when it cannot run (no timeline.json).
 
 - clicks: isolated sample jumps (a spike with quiet on both sides; plosive onsets are not counted);
 - loudness: speech loudness (EBU R128) per track, and the spread between tracks;
@@ -17,6 +18,7 @@ import glob
 import json
 import os
 import re
+import sys
 import librosa
 import numpy as np
 import pyloudnorm as pyln
@@ -25,6 +27,14 @@ import soundfile as sf
 import asr
 
 SR = 24000
+WARNINGS = []
+
+
+def report(ok, text):
+    """One PASS / WARN line; a WARN is remembered so the exit code can say so."""
+    print(f"{'PASS' if ok else 'WARN'} {text}")
+    if not ok:
+        WARNINGS.append(text)
 
 
 def frames_db(y, hop=240):
@@ -51,26 +61,31 @@ def main():
     ap.add_argument("--lang", help="defaults to the language assemble.py recorded")
     a = ap.parse_args()
     tracks = {os.path.basename(p)[:-4]: sf.read(p, dtype="float32")[0] for p in sorted(glob.glob(os.path.join(a.out, "tracks", "*.wav")))}
-    tl = json.load(open(os.path.join(a.out, "timeline.json"), encoding="utf-8"))
+    tl_path = os.path.join(a.out, "timeline.json")
+    if not os.path.isfile(tl_path):
+        print(f"check.py: no timeline.json in {a.out}", file=sys.stderr)
+        return 2
+    tl = json.load(open(tl_path, encoding="utf-8"))
     timeline = tl["items"] if isinstance(tl, dict) else tl
     lang = a.lang or (tl.get("lang") if isinstance(tl, dict) else None)
     if not lang:
-        raise SystemExit("pass --lang")
+        print("check.py: pass --lang: timeline.json records no language", file=sys.stderr)
+        return 2
     meter = pyln.Meter(SR)
 
     louds = {}
     for k, y in tracks.items():
         c = clicks(y)
-        print(f"{'PASS' if not c else 'WARN'} clicks in {k}: {len(c)}" + (f" at {[round(i / SR, 2) for i in c[:8]]} s" if c else ""))
+        report(not c, f"clicks in {k}: {len(c)}" + (f" at {[round(i / SR, 2) for i in c[:8]]} s" if c else ""))
         louds[k] = meter.integrated_loudness(y)
         db = frames_db(y)
         active = np.convolve((db > -45).astype(float), np.ones(81), mode="same") > 0
         quiet = db[active & (db < -45)]
         if len(quiet):
             med = float(np.median(quiet))
-            print(f"{'PASS' if med < -62 else 'WARN'} pause noise in {k}: median {med:.0f} dB (word edges reach {np.percentile(quiet, 90):.0f} dB)")
+            report(med < -62, f"pause noise in {k}: median {med:.0f} dB (word edges reach {np.percentile(quiet, 90):.0f} dB)")
     spread = max(louds.values()) - min(louds.values()) if louds else 0
-    print(f"{'PASS' if spread <= 1.5 else 'WARN'} loudness: " + ", ".join(f"{k} {v:.1f} LUFS" for k, v in louds.items()) + f" (spread {spread:.1f} LU)")
+    report(spread <= 1.5, f"loudness: " + ", ".join(f"{k} {v:.1f} LUFS" for k, v in louds.items()) + f" (spread {spread:.1f} LU)")
 
     for item in timeline:
         if item["main"] or not item.get("over_spk"):
@@ -79,7 +94,7 @@ def main():
         talk = float(np.mean(frames_db(other) > -40)) if len(other) > 480 else 0.0
         dur = item["end"] - item["start"]
         ok = talk >= 0.4 and dur <= 0.9
-        print(f"{'PASS' if ok else 'WARN'} backchannel «{item['text']}» {item['spk']} at {item['start']:.1f}s, {dur:.2f}s, over {item['over_spk']}'s speech {100 * talk:.0f}%")
+        report(ok, f"backchannel «{item['text']}» {item['spk']} at {item['start']:.1f}s, {dur:.2f}s, over {item['over_spk']}'s speech {100 * talk:.0f}%")
 
     total = max(i["end"] for i in timeline)
     cut_off = sum(1 for i in timeline if i["main"] and i["text"].endswith("—"))
@@ -93,8 +108,9 @@ def main():
     got = norm(heard)
     sm = difflib.SequenceMatcher(None, want, got)
     wer = sum(max(i2 - i1, j2 - j1) for tag, i1, i2, j1, j2 in sm.get_opcodes() if tag != "equal") / max(1, len(want))
-    print(f"{'PASS' if wer < 0.12 else 'WARN'} round trip: word error {100 * wer:.0f}% over {len(want)} scripted words (numbers written as digits by the ASR count as errors)")
+    report(wer < 0.12, f"round trip: word error {100 * wer:.0f}% over {len(want)} scripted words (numbers written as digits by the ASR count as errors)")
+    return 1 if WARNINGS else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
