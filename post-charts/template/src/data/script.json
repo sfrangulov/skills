@@ -1,0 +1,4 @@
+{
+ "source": "a real claude -p run of the benchmark task \"compare two workbooks\" without my",
+ "script": "python3 -I - <<'E'\nimport zipfile,re\na=zipfile.ZipFile('budget_v1.xlsx');b=zipfile.ZipFile('budget_v2.xlsx')\nfor n in a.namelist():\n    if a.read(n)!=b.read(n): print('differs:',n)\ndef cells(z):\n    x=z.read('xl/worksheets/sheet1.xml').decode()\n    return {m[0]:m[1] for m in re.findall(r'<c r=\"([A-Z]+\\d+)\"[^>]*>(.*?)</c>',x)}, x\nca,xa=cells(a);cb,xb=cells(b)\nfor k in sorted(set(ca)|set(cb),key=lambda s:(int(re.sub(r'\\D','',s)),s)):\n    if ca.get(k)!=cb.get(k): print(k,ca.get(k),'->',cb.get(k))\nprint(re.sub(r'<sheetData>.*</sheetData>','',xa)==re.sub(r'<sheetData>.*</sheetData>','',xb))\nE"
+}

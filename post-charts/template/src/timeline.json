@@ -1,0 +1,17 @@
+{
+  "fps": 30,
+  "width": 1080,
+  "height": 1080,
+  "dip": 12,
+  "palette": "ft",
+  "langs": ["ru", "en"],
+  "scenes": [
+    { "id": "logs", "seconds": 4.2 },
+    { "id": "script", "seconds": 4.8 },
+    { "id": "tool", "seconds": 4.8 },
+    { "id": "per-task", "seconds": 4.6 },
+    { "id": "totals", "seconds": 4.0 },
+    { "id": "share", "seconds": 4.4 },
+    { "id": "recipe", "seconds": 4.6 }
+  ]
+}
