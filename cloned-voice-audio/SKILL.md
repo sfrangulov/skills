@@ -125,11 +125,12 @@ step's output.
 8. **Check.** Run `check.py out/`: clicks, pause noise, loudness spread, backchannels running over
    speech, ASR round trip. Its INFO line gives the length and the number of turns, backchannels
    and interrupted turns. Exit 0 means every line is PASS, 1 a WARN to fix, 2 it could not run
-   (no `timeline.json`, no `--lang`). A non-zero exit is not done. Fix only what a WARN names
-   (re-render that line, re-pace, re-mix) and run it again; if two runs in a row do not lower the
-   number of WARN lines, stop and report the remaining WARN lines to the user as printed. Don't
-   filter its output with `grep -v warn`; that hides the WARN lines. Then hand over `out/mix.m4a`. Say what you measured, and what only their
-   ears can judge: likeness, emotion, the laugh, naturalness.
+   (a missing recording or `timeline.json`, no `--lang`, no speech recognizer; stderr says which).
+   A non-zero exit is not done. Fix only what a WARN names (re-render that line, re-pace, re-mix)
+   and run it again; if two runs in a row do not lower the number of WARN lines, stop and report
+   the remaining WARN lines to the user as printed. Don't filter its output with `grep -v warn`;
+   that hides the WARN lines. Then hand over `out/mix.m4a`. Say what you measured, and what only
+   their ears can judge: likeness, emotion, the laugh, naturalness.
 
 ## Script format and writing rules
 

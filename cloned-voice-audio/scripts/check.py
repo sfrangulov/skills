@@ -1,5 +1,6 @@
 """Check an assembled dialogue before anyone listens to it. Prints PASS / WARN lines.
-Exits 0 when every line is PASS, 1 on any WARN, 2 when it cannot run (no timeline.json).
+Exits 0 when every line is PASS, 1 on any WARN, 2 when it could not run: timeline.json, mix.wav or a
+speaker's track is missing, no language is known, the speech recognizer does not start, or it broke.
 
 - clicks: isolated sample jumps (a spike with quiet on both sides; plosive onsets are not counted);
 - loudness: speech loudness (EBU R128) per track, and the spread between tracks;
@@ -19,6 +20,8 @@ import json
 import os
 import re
 import sys
+import traceback
+
 import librosa
 import numpy as np
 import pyloudnorm as pyln
@@ -35,6 +38,12 @@ def report(ok, text):
     print(f"{'PASS' if ok else 'WARN'} {text}")
     if not ok:
         WARNINGS.append(text)
+
+
+def cannot_run(why):
+    """Exit code 2 with the reason: nothing was measured, which is neither a PASS nor a WARN."""
+    print(f"check.py: {why}", file=sys.stderr)
+    return 2
 
 
 def frames_db(y, hop=240):
@@ -63,14 +72,17 @@ def main():
     tracks = {os.path.basename(p)[:-4]: sf.read(p, dtype="float32")[0] for p in sorted(glob.glob(os.path.join(a.out, "tracks", "*.wav")))}
     tl_path = os.path.join(a.out, "timeline.json")
     if not os.path.isfile(tl_path):
-        print(f"check.py: no timeline.json in {a.out}", file=sys.stderr)
-        return 2
+        return cannot_run(f"no timeline.json in {a.out}")
     tl = json.load(open(tl_path, encoding="utf-8"))
     timeline = tl["items"] if isinstance(tl, dict) else tl
     lang = a.lang or (tl.get("lang") if isinstance(tl, dict) else None)
     if not lang:
-        print("check.py: pass --lang: timeline.json records no language", file=sys.stderr)
-        return 2
+        return cannot_run("pass --lang: timeline.json records no language")
+    mix = os.path.join(a.out, "mix.wav")
+    missing = [f"tracks/{k}.wav" for k in sorted({i["spk"] for i in timeline} - set(tracks))]
+    missing += [] if os.path.isfile(mix) else ["mix.wav"]
+    if missing:
+        return cannot_run(f"no {', '.join(missing)} in {a.out}")
     meter = pyln.Meter(SR)
 
     louds = {}
@@ -101,8 +113,10 @@ def main():
     n_bc = sum(1 for i in timeline if not i["main"])
     print(f"INFO length {total:.1f}s, {sum(1 for i in timeline if i['main'])} turns, {n_bc} backchannels, {cut_off} interrupted turns")
 
-    mix = os.path.join(a.out, "mix.wav")
-    heard = asr.transcribe(mix, lang)[0]
+    try:
+        heard = asr.transcribe(mix, lang)[0]
+    except (Exception, SystemExit) as e:  # asr.py leaves with SystemExit and a message, which would exit 1
+        return cannot_run(f"speech recognition did not run, so the words are not checked: {e}")
     norm = lambda s: re.findall(r"[^\W_]+", s.lower().replace("ё", "е"))
     want = norm(" ".join(i["text"] for i in sorted(timeline, key=lambda i: i["start"]) if i["main"]))
     got = norm(heard)
@@ -113,4 +127,9 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        code = main()
+    except Exception as e:
+        traceback.print_exc()
+        code = cannot_run(f"stopped by an error: {e}")
+    sys.exit(code)

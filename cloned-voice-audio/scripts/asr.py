@@ -64,7 +64,9 @@ def _fluidaudio(path, lang, d):
     if not shutil.which("fluidaudiocli"):
         raise SystemExit("CVA_ASR=fluidaudio but fluidaudiocli is not on PATH")
     js = os.path.join(d, "a.json")
-    subprocess.run(["fluidaudiocli", "transcribe", path, "--language", lang, "--word-timestamps", "--output-json", js], capture_output=True)
+    r = subprocess.run(["fluidaudiocli", "transcribe", path, "--language", lang, "--word-timestamps", "--output-json", js], capture_output=True, text=True, errors="replace")
+    if r.returncode:
+        raise SystemExit(f"fluidaudiocli exited {r.returncode}: {(r.stderr or r.stdout).strip()[-300:]}")
     if not os.path.exists(js):
         return "", []
     data = json.load(open(js, encoding="utf-8"))

@@ -4,3 +4,4 @@
 *-workspace/
 _docs/
 skills-lock.json
+__pycache__/
