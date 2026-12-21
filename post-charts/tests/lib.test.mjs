@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { factsNumbers, numbersIn, readTimeline } from "../scripts/lib.mjs";
+import { factsNumbers, numbersIn, readTimeline, wordsSheet } from "../scripts/lib.mjs";
 
 test("numbers are read the way each language writes them", () => {
   assert.deepEqual([...numbersIn("1058 команд, 7,6 из 10, около 40 тысяч, 2,6 %", "ru")].sort(), ["10", "1058", "2.6", "40", "40000", "7.6"].sort());
@@ -35,4 +35,45 @@ test("facts.md contributes its first column only", () => {
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "post-charts-")), "facts.md");
   fs.writeFileSync(f, "| number | what | source |\n|---|---|---|\n| 594 | characters in 13 lines | run 7 |\n| 1,058 | commands | logs |\n");
   assert.deepEqual([...factsNumbers(f)].sort(), ["1058", "594"]);
+  // a claim in words has its row too, with the number column empty: it adds no number
+  fs.appendFileSync(f, "|  | its English is better | the tool's README |\n");
+  assert.deepEqual([...factsNumbers(f)].sort(), ["1058", "594"]);
+});
+
+test("words.md lists each settled frame's words in the order the clip plays", () => {
+  const tl = { fps: 30, scenes: [{ id: "speed", frames: 150, settled: 137 }, { id: "enable", frames: 180, settled: 317 }] };
+  const t = (frame, text, top, left, more = {}) => ({ frame, kind: "text", text, box: [left, top, left + 100, top + 30], role: "body", tick: false, texture: false, ...more });
+  const reports = [
+    // the title arrives in pieces (coloured words are their own elements) and once whole
+    t(137, "С MTP  идёт 106 ток/с", 88, 72, { role: "title", title: true }),
+    t(137, "русский текст", 88, 300, { role: "title", title: true }),
+    { frame: 137, kind: "block", role: "title", text: "С MTP русский текст идёт 106 ток/с" },
+    { frame: 137, kind: "block", role: "sub", text: "Скорость генерации, токенов в секунду" },
+    { frame: 137, kind: "block", role: "source", text: "Источник: собственный замер" },
+    t(137, "122", 500, 600),
+    t(137, "Код", 500, 72),
+    t(137, "Код", 700, 72), // a label repeated under a second panel is read once
+    t(137, "0", 900, 72, { tick: true }),
+    t(137, "50", 900, 400, { tick: true }),
+    t(137, "def main(): ...", 600, 72, { texture: true }),
+    { frame: 137, kind: "done" },
+    // a project made before blocks existed: the title's pieces, joined in reading order
+    t(317, "llama.cpp b13026", 88, 400, { role: "title", title: true }),
+    t(317, "Достаточно", 88, 72, { role: "title", title: true }),
+    t(317, "spec-type = draft-mtp\nspec-draft-n-max = 1", 500, 72),
+    t(10, "a frame that is not settled", 500, 72),
+  ];
+  const md = wordsSheet(tl, reports, "ru");
+  assert.match(md, /^# Words on screen, ru/);
+  assert.ok(md.indexOf("## 1. speed, 5.0 s") < md.indexOf("## 2. enable, 6.0 s"));
+  assert.match(md, /- title: С MTP русский текст идёт 106 ток\/с\n- sub: Скорость генерации, токенов в секунду\n/);
+  assert.match(md, /- on screen:\n {2}- Код\n {2}- 122\n- ticks: 0 · 50\n- texture: 1 string, not listed\n- source: Источник: собственный замер/);
+  assert.equal(md.match(/- Код/g).length, 1);
+  // pieces are marked as such, with the way to get whole lines
+  assert.match(md, /- title: ~ Достаточно \| llama\.cpp b13026/);
+  assert.match(md, /Lines starting with ~ .*template\/src\/probe\.tsx/);
+  assert.match(md, /spec-type = draft-mtp ⏎ spec-draft-n-max = 1/);
+  assert.doesNotMatch(md, /not settled/);
+  // no sub or source on a frame that has none
+  assert.doesNotMatch(md.slice(md.indexOf("## 2.")), /- sub:|- source:/);
 });

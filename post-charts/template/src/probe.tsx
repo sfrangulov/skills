@@ -2,9 +2,10 @@ import React, { useEffect, useState } from "react";
 import { continueRender, delayRender, useCurrentFrame } from "remotion";
 import { C } from "./house";
 
-// Runs only in renders made by scripts/check.mjs (input prop check: true). On every rendered
-// frame it reports each piece of visible text through the browser console; the renderer
-// forwards console output and check.mjs reads the lines that start with TAG.
+// Runs only in renders made by scripts/check.mjs and scripts/stills.mjs (input prop check: true);
+// it draws nothing. On every rendered frame it reports each piece of visible text through the
+// browser console; the renderer forwards console output and the scripts read the lines that
+// start with TAG.
 // Marks on an element or an ancestor:
 //   data-tick        an axis label: a smaller font floor, its numbers are not claims
 //   data-check-skip  not a claim (a version, a source line): its numbers are not compared
@@ -108,6 +109,15 @@ const collect = (frame: number): Item[] => {
   return items;
 };
 
+// The title, sub and source as whole lines: the text items above split a title at its coloured
+// words, and words.md (the copy pass) needs each line as the viewer reads it.
+type Block = { frame: number; kind: "block"; role: string; text: string };
+const blocks = (frame: number): Block[] =>
+  [...document.querySelectorAll("[data-role]")]
+    .filter((el) => opacityOf(el) >= 0.5)
+    .map((el) => ({ frame, kind: "block" as const, role: el.getAttribute("data-role") ?? "", text: (el.textContent ?? "").replace(/​/g, "").replace(/\s+/g, " ").trim() }))
+    .filter((b) => b.text);
+
 export const Probe: React.FC = () => {
   const frame = useCurrentFrame();
   const [handle] = useState(() => delayRender("post-check probe"));
@@ -116,7 +126,7 @@ export const Probe: React.FC = () => {
     document.fonts.ready.then(() => {
       // after the scene's own effects and layout
       requestAnimationFrame(() => {
-        for (const item of collect(frame)) console.log(`${TAG} ${JSON.stringify(item)}`);
+        for (const item of [...collect(frame), ...blocks(frame)]) console.log(`${TAG} ${JSON.stringify(item)}`);
         console.log(`${TAG} ${JSON.stringify({ frame, kind: "done" })}`);
         if (!done) continueRender(handle);
         done = true;

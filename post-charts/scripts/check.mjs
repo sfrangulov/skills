@@ -19,12 +19,12 @@
 //   ! an empty first frame (the preview in Telegram and LinkedIn)
 //   ! a clip over 35 s
 // It writes a contact sheet of settled frames per language: open it and look; the script
-// cannot see a bad chart. A clean run stores a fingerprint that render.mjs requires.
+// cannot see a bad chart. It also writes words.md, the settled frames' words for the copy pass. A clean run stores a fingerprint that render.mjs requires.
 // Exit 0 nothing found, 1 findings, 2 an error.
 
 import fs from "node:fs";
 import path from "node:path";
-import { contactSheet, denylist, denylistFile, factsNumbers, npx, numbersIn, passedFile, privacyFindings, readTimeline, renderFrames, sourceHash } from "./lib.mjs";
+import { contactSheet, denylist, denylistFile, factsNumbers, npx, numbersIn, passedFile, privacyFindings, readTimeline, renderFrames, sourceHash, wordsSheet } from "./lib.mjs";
 
 const args = process.argv.slice(2);
 const opt = (name) => {
@@ -130,6 +130,9 @@ for (const lang of langs) {
   const pngs = tl.scenes.map((s) => r.files.get(s.settled)).filter(Boolean);
   const sheet = contactSheet(pngs, path.join(out, "sheet.png"));
   if (sheet) console.log(`◐ ${lang}: look at ${sheet} (settled frames; the script cannot judge a chart)`);
+  const words = path.join(out, "words.md");
+  fs.writeFileSync(words, wordsSheet(tl, r.reports, lang));
+  console.log(`◐ ${lang}: words on screen in ${words}: if any changed since the copy pass, run it again (references/copy-pass.md)`);
 }
 
 console.log(`○ words in each scene's body (over ${BODY_WORDS} makes it text-led, two such scenes at most): ${[...textLed].map(([id, n]) => `${id} ${n}`).join(", ")}`);

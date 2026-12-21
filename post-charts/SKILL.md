@@ -1,6 +1,6 @@
 ---
 name: post-charts
-description: Use when the user wants an animated clip, GIF or short silent video to attach to a Telegram or LinkedIn post, or wants a post's numbers, benchmark, comparison of models or tools, or how-to shown as a short animated chart; also when such a clip has numbers that differ from the post, text that is too small, cut off or overlapping, private data on screen, or an empty first frame. Triggers include "анимация для поста", "гифка к посту", "сделай гифку", "ролик для телеграма", "ролик к посту", "видео для линкедина", "видео к посту", "инфографика к посту", "animate this post", "GIF for LinkedIn". Not for screen recordings of an app or videos with a voiceover.
+description: Use when the user wants an animated clip, GIF or short silent video to attach to a Telegram or LinkedIn post, or wants a post's numbers, benchmark, comparison of models or tools, or how-to shown as a short animated chart; also when such a clip has numbers that differ from the post, text that is too small, cut off or overlapping, a label that fits every series, a term used before it is explained, a caveat left in the small print, private data on screen, or an empty first frame. Triggers include "анимация для поста", "гифка к посту", "сделай гифку", "ролик для телеграма", "ролик к посту", "видео для линкедина", "видео к посту", "инфографика к посту", "animate this post", "GIF for LinkedIn". Not for screen recordings of an app or videos with a voiceover.
 ---
 
 # Post charts
@@ -42,15 +42,21 @@ agent's tokens). The shared runtime means a project costs a few KB and nothing i
    `src/forms.tsx` to adapt or to learn from. Write `src/scenes.tsx` (the components and
    `SCENES`) and `src/timeline.json` (order, seconds, languages; the palette stays `ft` unless the
    user asks for another). Then
-   `node scripts/stills.mjs DIR` renders each scene's settled frame and a contact sheet for every
-   language: read every sheet yourself (a longer English title can push the sub onto a chart),
-   and open each scene you drew yourself at full size (the sheet's 360 px tiles hide small
-   labels and strike-throughs); fix what you see, then **show them to the user (open the sheets) and wait for
-   their answer before polishing motion or rendering.** Write into the clip only what they
-   approved; do not turn every remark into a rule for the next scenes.
-5. **Check:** `node scripts/check.mjs DIR --post-ru POST_RU [--post-en POST_EN]`. Fix every
-   `!` line, and look at the contact sheets it writes.
-6. **Render:** `node scripts/render.mjs DIR --name SLUG` makes the Telegram and LinkedIn files
+   `node scripts/stills.mjs DIR` renders each scene's settled frame, a contact sheet and
+   `words.md` (every visible string, scene by scene) for every language: read every sheet
+   yourself (a longer English title can push the sub onto a chart), and open each scene you drew
+   yourself at full size (the sheet's 360 px tiles hide small labels and strike-throughs); fix
+   what you see.
+5. **Copy pass.** Load the ui-copy-check skill and run its pass on each language's `words.md`,
+   with the reader, the kinds of text and the fixes of `references/copy-pass.md`. Fix the
+   scenes, run `stills.mjs` again and read the new `words.md`. Then **show the sheets to the
+   user (open them) with the line «Kept off the clip: …», and wait for their answer before
+   polishing motion or rendering.** Write into the clip only what they approved; do not turn
+   every remark into a rule for the next scenes.
+6. **Check:** `node scripts/check.mjs DIR --post-ru POST_RU [--post-en POST_EN]`. Fix every
+   `!` line, and look at the contact sheets it writes. If words changed after the copy pass,
+   read the `words.md` it writes the same way.
+7. **Render:** `node scripts/render.mjs DIR --name SLUG` makes the Telegram and LinkedIn files
    and verifies them with ffprobe. It refuses a state that has not passed the check. To look at
    a file yourself, pull a few frames with ffmpeg and read them; then open the files for the
    user and tell them where they are.
@@ -111,7 +117,8 @@ mid-motion included (paths, emails, keys, the user's denylist at
 large text); text outside the 24 px margin; overlapping text; a title over three lines; an empty
 first frame; a clip over 35 s; more than two text-led scenes (over 18 words in the body; title,
 sub, source, axis labels, numbers and a repeated label not counted). It notes a palette other than `ft`. It does
-not see text lying over a chart's shapes: the sheets do. Mark an axis label `tick` and a
+not see text lying over a chart's shapes: the sheets do. Nor does it judge words: it writes
+`words.md` next to each sheet for the copy pass. Mark an axis label `tick` and a
 non-claim (a version, a step number) `skip` (`data-check-skip` in HTML) so their numbers are not
 compared with the post. A diagram's labels count as words: keep each box to a few words.
 
@@ -121,7 +128,7 @@ compared with the post. A diagram's labels count as words: keep each box to a fe
 |---|---|
 | `scripts/setup.sh` | the shared pinned Remotion runtime, once |
 | `scripts/new.sh DIR` | a project from the template, linked to the runtime |
-| `scripts/stills.mjs DIR [--lang] [--palette] [--at SCENE:SEC]` | settled frames and a sheet per language; `--at` frames in motion.png |
+| `scripts/stills.mjs DIR [--lang] [--palette] [--at SCENE:SEC]` | settled frames, a sheet and `words.md` per language; `--at` frames in motion.png |
 | `scripts/check.mjs DIR --post-ru F [--post-en F]` | the guards above; a clean run unlocks render |
 | `scripts/render.mjs DIR --name SLUG [--only telegram,linkedin,gif]` | the files to attach, verified |
 | `template/src/house.tsx` | palettes, `tint`, `Paper`, `Frame`, `W`, `U`, `Txt`, `Svg`, `Appear`, `Typed`, `prog`, `lin`, `useText`, `useNum`, `usePct` |
@@ -129,9 +136,10 @@ compared with the post. A diagram's labels count as words: keep each box to a fe
 | `template/src/scenes.tsx` | the sample's scenes: replace with yours, keep `SCENES` |
 | `references/gallery.png`, `references/gallery/` | the forms drawn with real data, one sheet and one PNG each |
 | `references/vocabulary.md` | what a sentence says → which picture, by the FT's categories |
+| `references/copy-pass.md` | ui-copy-check's pass on a clip: its reader, what a frame may hold, what to fix |
 | `scripts/gallery.mjs DIR` | for maintainers: re-renders the gallery after forms change |
 | `template/src/timeline.json` | scene order and seconds, languages, palette, dip length |
-| `template/facts.md` | numbers on screen that the post does not state, with sources |
+| `template/facts.md` | numbers on screen that the post does not state, with sources; a claim in words gets a row with the number left empty |
 
 ## Common mistakes
 
@@ -141,6 +149,7 @@ compared with the post. A diagram's labels count as words: keep each box to a fe
 | A legend box | coloured words in the title or sub |
 | A chart for data you do not have (a ranking nobody saved) | a chart of the data you have |
 | Animating and rendering before the user saw the storyboard | stills first, their answer, then motion |
+| Showing the storyboard before reading `words.md` | the copy pass first: a sheet hides the label that fits every bar and the caveat in the small print |
 | Every scene the same chart | the chart follows each scene's comparison |
 | A scene of bullets or a table of words | what do the words compare? draw that |
 | Every scene a ready form | at least one picture drawn for this story alone |

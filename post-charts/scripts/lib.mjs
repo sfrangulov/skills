@@ -184,3 +184,47 @@ export const factsNumbers = (file) => {
   }
   return out;
 };
+
+// ---- words on screen ----------------------------------------------------------------------
+// words.md: every visible string of each scene's settled frame, scene by scene in the order the
+// clip plays, for the copy pass (references/copy-pass.md). Reads the probe's reports: "block"
+// items give the title, sub and source whole; without them (a project made before the probe
+// reported blocks) a role's pieces are joined in reading order.
+const readingOrder = (a, b) => Math.round(a.box[1] / 12) - Math.round(b.box[1] / 12) || a.box[0] - b.box[0];
+const oneLine = (s) => s.trim().replace(/\s*\n\s*/g, " ⏎ ");
+const LINE_ROLES = ["title", "sub", "source"];
+
+export const wordsSheet = (tl, reports, lang) => {
+  const out = [`# Words on screen, ${lang}`, "", "Every visible string of each scene's settled frame, in the order the clip plays.", ""];
+  let pieces = false;
+  tl.scenes.forEach((s, i) => {
+    const here = reports.filter((x) => x.frame === s.settled);
+    const texts = here.filter((x) => x.kind === "text");
+    const line = (role) => {
+      const block = here.find((x) => x.kind === "block" && x.role === role);
+      if (block) return block.text;
+      const parts = texts.filter((x) => x.role === role).sort(readingOrder).map((x) => x.text.replace(/\s+/g, " ").trim());
+      if (!parts.length) return null;
+      pieces = true;
+      return `~ ${parts.join(" | ")}`;
+    };
+    const rest = texts.filter((x) => !LINE_ROLES.includes(x.role));
+    const unique = (xs) => [...new Set(xs.sort(readingOrder).map((x) => oneLine(x.text)))];
+    const body = unique(rest.filter((x) => !x.tick && !x.texture));
+    const ticks = unique(rest.filter((x) => x.tick && !x.texture));
+    const texture = rest.filter((x) => x.texture).length;
+    out.push(`## ${i + 1}. ${s.id}, ${(s.frames / tl.fps).toFixed(1)} s`);
+    for (const role of ["title", "sub"]) {
+      const l = line(role);
+      if (l) out.push(`- ${role}: ${l}`);
+    }
+    if (body.length) out.push("- on screen:", ...body.map((b) => `  - ${b}`));
+    if (ticks.length) out.push(`- ticks: ${ticks.join(" · ")}`);
+    if (texture) out.push(`- texture: ${texture} string${texture === 1 ? "" : "s"}, not listed`);
+    const source = line("source");
+    if (source) out.push(`- source: ${source}`);
+    out.push("");
+  });
+  if (pieces) out.splice(3, 0, "Lines starting with ~ are a title, sub or source in pieces, out of order: the project's src/probe.tsx is older than whole lines. Copy the skill's template/src/probe.tsx into the project and run stills again.", "");
+  return out.join("\n");
+};
