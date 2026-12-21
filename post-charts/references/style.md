@@ -13,9 +13,12 @@ a grammar, not a brand: never put a publication's name or logo in a clip.
 | Sub (units, what is measured) | under the title, 14 px gap | 30 px, `C.grey` |
 | Content | about y 340 to 950 | labels 26–34 px, axis ticks 22–26 px |
 | Source | x 72, y 984 | 23 px, `C.grey` |
+| Cover title (first scene) | x 72, from y 96, 936 wide | 62 px demi bold, line height 1.12; three lines at most |
+| Cover sub | under the cover title, 22 px gap | 32 px, `C.grey` |
+| Cover picture | about y 440 to 920 | the subject from real material |
 
 `Paper` (in Root) draws the paper and the bar once for the whole clip; `Frame` draws a scene's
-title, sub and source. Content inside a scene is absolutely positioned HTML or one 1080 × 1080
+title, sub and source; `Cover` draws the first scene's larger title, sub and source. Content inside a scene is absolutely positioned HTML or one 1080 × 1080
 `Svg`. Leave 24 px from every edge; `check.mjs` enforces it.
 
 ## The title is the legend
@@ -69,9 +72,10 @@ Motion carries data or follows it; the page never moves.
   0.9–1.0 s; stagger rows by 0.15–0.35 s.
 - Between scenes, the dip (12 frames): the old content fades into the paper, then the new one
   comes up; the paper and the bar stay, so two titles never overlap.
-- Frame 0 shows the first scene's title: it is the preview in Telegram and LinkedIn.
+- Frame 0 shows the cover's title: it is the preview in Telegram and LinkedIn. The cover's picture
+  draws in after it.
 - A scene lasts 4–6 s: the data arrives in the first 1–2 s, the rest is reading time. The last
-  scene holds: the loop ends there. A clip runs 20–30 s.
+  scene holds: the loop ends there. A clip runs 20–32 s, the cover's 3–4 s included.
 
 ## Words on screen
 

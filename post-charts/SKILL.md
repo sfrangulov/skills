@@ -7,14 +7,15 @@ description: Use when the user wants an animated clip, GIF or short silent video
 
 ## Overview
 
-A square silent clip of 20–30 s for a post, Russian for Telegram and English for LinkedIn,
+A square silent clip of 20–32 s for a post, Russian for Telegram and English for LinkedIn,
 in the grammar of a newspaper's data graphics: **each scene states one finding in its title,
 shows the chart or the real quote that proves it, and names its source.** The house style is
 fixed (paper, a bar, the title as the legend, palettes); the scenes are not. There is no menu of
-layouts: compose each scene for its story. `references/examples.md` shows how two real stories
+layouts: compose each scene for its story. `references/examples.md` shows how three real stories
 were told; read it for the way of thinking, not for parts to copy.
 
-**A clip is mostly pictures.** 5–8 scenes: the first shows the result; most show a chart, a
+**A clip is mostly pictures.** A cover, then 5–8 scenes: the cover names the topic over a
+picture of the subject; the first scene after it shows the result; most show a chart, a
 diagram or a counted picture, where words are labels (names, units), not sentences; at most two
 are led by text (a real quote of a model or a program, the closing steps or caveat); and at least
 one is drawn for this story alone, a picture no ready form makes. When a scene starts to fill
@@ -38,7 +39,7 @@ agent's tokens). The shared runtime means a project costs a few KB and nothing i
 4. **Storyboard.** A post in one language makes a clip in one language: set `"langs": ["ru"]`
    (or `["en"]`) in `timeline.json`; check and render then handle only that one. Look at
    `references/gallery.png` first: thirteen ways sentences of three
-   real posts became pictures. It is a vocabulary, not a set of parts; the forms are in
+   real posts became pictures. The first scene is the cover (below). It is a vocabulary, not a set of parts; the forms are in
    `src/forms.tsx` to adapt or to learn from. Write `src/scenes.tsx` (the components and
    `SCENES`) and `src/timeline.json` (order, seconds, languages; the palette stays `ft` unless the
    user asks for another). Then
@@ -60,6 +61,24 @@ agent's tokens). The shared runtime means a project costs a few KB and nothing i
    and verifies them with ffprobe. It refuses a state that has not passed the check. To look at
    a file yourself, pull a few frames with ffmpeg and read them; then open the files for the
    user and tell them where they are.
+
+## The cover
+
+The first scene is a `Cover` (house.tsx), 3–4 s. Frame 0 is the preview in the feed: a cover's
+title tells a scrolling reader what the clip is about, where a chart's title reads as a fragment.
+It has four parts:
+
+- **Title: the topic in the author's words,** as the post's opening states it: «Как я выбирал
+  модели, чтобы расшифровывать совещания на маке». It needs no finding and no number. Three
+  lines at most.
+- **Sub: what the clip goes through,** in the post's words: «Три шага: кто когда говорит, что
+  сказано и кто это».
+- **Picture: the subject itself, drawn from real material,** not a chart and not an icon: the
+  recording, the document, the program's output, the script the agent wrote. It draws in for
+  2–3 s, often in two beats (the material, then what the story reveals in it) and holds. Two
+  covers made this way: two minutes of a meeting's loudness as bars, then coloured by the
+  speaker a model heard; a real one-off script as texture, then the command that replaced it.
+- **Source:** where that material comes from.
 
 ## Writing a scene
 
@@ -115,7 +134,7 @@ with the template's probe and reports: a number not in the post or `facts.md`; a
 mid-motion included (paths, emails, keys, the user's denylist at
 `~/.config/post-charts/denylist.txt`); text under 22 px (ticks 20); contrast under 4.5:1 (3:1 for
 large text); text outside the 24 px margin; overlapping text; a title over three lines; an empty
-first frame; a clip over 35 s; more than two text-led scenes (over 18 words in the body; title,
+first frame or one that is not a `Cover`; a clip over 35 s; more than two text-led scenes (over 18 words in the body; title,
 sub, source, axis labels, numbers and a repeated label not counted). It notes a palette other than `ft`. It does
 not see text lying over a chart's shapes: the sheets do. Nor does it judge words: it writes
 `words.md` next to each sheet for the copy pass. Mark an axis label `tick` and a
@@ -131,7 +150,7 @@ compared with the post. A diagram's labels count as words: keep each box to a fe
 | `scripts/stills.mjs DIR [--lang] [--palette] [--at SCENE:SEC]` | settled frames, a sheet and `words.md` per language; `--at` frames in motion.png |
 | `scripts/check.mjs DIR --post-ru F [--post-en F]` | the guards above; a clean run unlocks render |
 | `scripts/render.mjs DIR --name SLUG [--only telegram,linkedin,gif]` | the files to attach, verified |
-| `template/src/house.tsx` | palettes, `tint`, `Paper`, `Frame`, `W`, `U`, `Txt`, `Svg`, `Appear`, `Typed`, `prog`, `lin`, `useText`, `useNum`, `usePct` |
+| `template/src/house.tsx` | palettes, `tint`, `Paper`, `Frame`, `Cover`, `W`, `U`, `Txt`, `Svg`, `Appear`, `Typed`, `prog`, `lin`, `useText`, `useNum`, `usePct` |
 | `template/src/forms.tsx` | the thirteen forms of the gallery, each with its motion |
 | `template/src/scenes.tsx` | the sample's scenes: replace with yours, keep `SCENES` |
 | `references/gallery.png`, `references/gallery/` | the forms drawn with real data, one sheet and one PNG each |
@@ -145,6 +164,8 @@ compared with the post. A diagram's labels count as words: keep each box to a fe
 
 | Mistake | Instead |
 |---|---|
+| Opening on the first chart: the feed's preview shows a finding with no topic | a `Cover` first, the topic in the post's words over the subject |
+| A cover of an icon, a logo or a stock picture | the subject from real material: the recording, the document, the output |
 | A title that describes («Замер токенов») | the finding with its number |
 | A legend box | coloured words in the title or sub |
 | A chart for data you do not have (a ranking nobody saved) | a chart of the data you have |

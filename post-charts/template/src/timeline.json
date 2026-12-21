@@ -6,6 +6,7 @@
   "palette": "ft",
   "langs": ["ru", "en"],
   "scenes": [
+    { "id": "cover", "seconds": 3.4 },
     { "id": "logs", "seconds": 4.2 },
     { "id": "script", "seconds": 4.8 },
     { "id": "tool", "seconds": 4.8 },

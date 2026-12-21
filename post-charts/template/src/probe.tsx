@@ -63,11 +63,11 @@ const contrast = (color: string, opacity: number, bg = hex(C.bg)) => {
   return (x + 0.05) / (y + 0.05);
 };
 
-type Item = { frame: number; kind: "text"; text: string; px: number; box: number[]; lines: number[][]; contrast: number; weight: number; tick: boolean; skip: boolean; texture: boolean; title: boolean; role: string };
+type Item = { frame: number; kind: "text"; text: string; px: number; box: number[]; lines: number[][]; contrast: number; weight: number; tick: boolean; skip: boolean; texture: boolean; title: boolean; cover: boolean; role: string };
 
 const collect = (frame: number): Item[] => {
   const items: Item[] = [];
-  const flags = (el: Element) => ({ tick: !!el.closest("[data-tick]"), skip: !!el.closest("[data-check-skip]"), texture: !!el.closest("[data-texture]"), title: !!el.closest("[data-role=title]"), role: el.closest("[data-role]")?.getAttribute("data-role") ?? "body" });
+  const flags = (el: Element) => ({ tick: !!el.closest("[data-tick]"), skip: !!el.closest("[data-check-skip]"), texture: !!el.closest("[data-texture]"), title: !!el.closest("[data-role=title]"), cover: !!el.closest("[data-cover]"), role: el.closest("[data-role]")?.getAttribute("data-role") ?? "body" });
   const box = (r: DOMRect) => [r.left, r.top, r.right, r.bottom].map((v) => Math.round(v));
   // SVG text: one item per <text>
   document.querySelectorAll("svg text").forEach((el) => {

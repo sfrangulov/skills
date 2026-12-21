@@ -1,5 +1,5 @@
 import React from "react";
-import { Appear, C, Frame, MONO, prog, Typed, U, useNum, useT, useText, W } from "./house";
+import { Appear, C, Cover, Frame, MONO, prog, Typed, U, useNum, useT, useText, W } from "./house";
 import { Dumbbells, Flow, Pairs, ShareBar, UnitChart } from "./forms";
 import scriptData from "./data/script.json";
 
@@ -10,6 +10,29 @@ import scriptData from "./data/script.json";
 
 const BENCH_RU = "Источник: собственный замер; Claude Sonnet 5.5, выдуманные файлы, 4 задачи по 3 прогона";
 const BENCH_EN = "Source: own benchmark; Claude Sonnet 5.5, made-up files, 4 tasks, 3 runs each";
+
+// 0. The cover: the topic in the post's words over the subject itself, a real one-off script the
+// agent wrote; the command that replaced it types in under it. The findings start in scene 1.
+const Intro: React.FC = () => {
+  const t = useT();
+  const tx = useText();
+  const script = scriptData.script;
+  const shown = Math.floor(script.length * prog(t, 0.2, 1.4));
+  return (
+    <Cover
+      title={tx("Как я отучил Claude Code писать скрипт на каждый файл", "How I got Claude Code to stop writing a script for every file")}
+      sub={tx("Личный CLI my: что он сэкономил и где экономии нет", "A personal CLI, my: what it saved, and where it saved nothing")}
+      source={tx("Источник: скрипт, который Claude написал в задаче «сравнить две таблицы»", "Source: the script Claude wrote for the task “compare two workbooks”")}
+    >
+      <div style={{ position: "absolute", left: 72, top: 450, width: 936, borderLeft: `6px solid ${C.b}`, padding: "4px 0 4px 22px", fontFamily: MONO, fontSize: 17, lineHeight: 1.5, color: C.code, whiteSpace: "pre", height: 11 * 17 * 1.5 + 8, overflow: "hidden", opacity: 0.75, WebkitMaskImage: "linear-gradient(to bottom, black 65%, transparent)" }} data-check-skip="" data-texture="">
+        {script.slice(0, shown)}
+      </div>
+      <div style={{ position: "absolute", left: 72, top: 790, padding: "14px 28px", background: C.bg, border: `4px solid ${C.a}`, borderRadius: 12, opacity: prog(t, 1.6, 0.3) }}>
+        <Typed text={tx("my text отчёт.docx", "my text report.docx")} at={1.8} cps={16} style={{ fontSize: 56, fontWeight: 700, color: C.a }} />
+      </div>
+    </Cover>
+  );
+};
 
 // 1. The finding from the logs: 97 sessions as dots; the 50 with reading scripts turn claret.
 const Logs: React.FC = () => {
@@ -208,6 +231,7 @@ const Recipe: React.FC = () => {
 
 // timeline.json lists these ids in order with their lengths.
 export const SCENES: Record<string, React.FC> = {
+  cover: Intro,
   logs: Logs,
   script: Script,
   tool: Tool,

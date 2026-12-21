@@ -118,6 +118,23 @@ export const Frame: React.FC<{ title: React.ReactNode; sub?: React.ReactNode; so
   </AbsoluteFill>
 );
 
+// The cover: the clip's first scene, and frame 0 is the preview in the feed. The topic in the
+// author's words (no finding, no number needed), a sub with what the clip covers, one picture of
+// the subject drawn from real material (children: content from about y = 440 to 920) and where
+// that material comes from at the foot. check.mjs fails a clip whose frame 0 is not a Cover.
+export const Cover: React.FC<{ title: React.ReactNode; sub?: React.ReactNode; source: string; children: React.ReactNode }> = ({ title, sub, source, children }) => (
+  <AbsoluteFill data-cover="" style={{ fontFamily: SANS, color: C.ink }}>
+    <div style={{ position: "absolute", left: 72, top: 96, width: 936 }}>
+      <div data-role="title" style={{ fontSize: 62, lineHeight: 1.12, fontWeight: 600 }}>{title}</div>
+      {sub ? <div data-role="sub" style={{ marginTop: 22, fontSize: 32, lineHeight: 1.35, color: C.grey }}>{sub}</div> : null}
+    </div>
+    {children}
+    <div data-check-skip="" data-role="source" style={{ position: "absolute", left: 72, top: 984, width: 936, fontSize: 23, lineHeight: 1.3, color: C.grey }}>
+      {source}
+    </div>
+  </AbsoluteFill>
+);
+
 // A coloured word in a title: the legend of the chart under it.
 export const W: React.FC<{ c: string; children: React.ReactNode }> = ({ c, children }) => <span style={{ color: c, fontWeight: 600 }}>{children}</span>;
 // An underlined coloured word in a sub line: a legend for a series named in the units.

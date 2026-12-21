@@ -17,6 +17,7 @@
 //   ○ a palette other than ft: fine only if the user asked for it
 // Not caught: text over a chart's shapes. Look at the sheets, every language.
 //   ! an empty first frame (the preview in Telegram and LinkedIn)
+//   ! a first frame that is not a Cover with its title
 //   ! a clip over 35 s
 // It writes a contact sheet of settled frames per language: open it and look; the script
 // cannot see a bad chart. It also writes words.md, the settled frames' words for the copy pass. A clean run stores a fingerprint that render.mjs requires.
@@ -96,6 +97,8 @@ for (const lang of langs) {
   for (const x of texts) if (frames.includes(x.frame) && !x.tick) for (const n of numbersIn(x.text, lang)) onScreen.add(n);
 
   if (!texts.some((x) => x.frame === 0)) problem(`${lang}: the first frame has no text`, "frame 0 is the preview: show the scene's title from frame 0");
+  else if (!texts.some((x) => x.frame === 0 && x.cover && x.title))
+    problem(`${lang}: the clip does not open on a cover`, "make the first scene a Cover (house.tsx): the topic in the author's words over a picture of the subject from real material; frame 0 is the preview in the feed");
 
   for (const f of frames) {
     const here = texts.filter((x) => x.frame === f);
