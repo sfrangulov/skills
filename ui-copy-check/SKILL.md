@@ -13,8 +13,8 @@ field becomes a label, the product's status becomes a pill above the heading. Ea
 has to answer a question the reader has while using the page. A fact from the brief reaches the page
 only as something the reader does or decides differently because of it.
 
-This pass is about words and labels. Visual defaults (eyebrows, nested cards, emoji icons,
-gradients) belong to a design skill such as impeccable.
+This pass is about words and labels. Visual design belongs to a design skill such as impeccable;
+step 4 covers only the tells left on a page that no design skill has seen.
 
 ## When to use
 
@@ -56,14 +56,31 @@ gradients) belong to a design skill such as impeccable.
    | "Your file stays on this computer", "100% client-side", "Built with…" | A requirement from the brief | Code only |
    | A "Background", "About", "How it works" section listing hosting, approvals, stack | The brief's context pasted in | Move each fact to its slot |
    | A paragraph under the h1 that restates the h1 | Filler | Delete; the first content is the task |
-   | The same instruction in a callout and in a section | Duplicate | Keep the one where the reader acts |
+   | The same fact or instruction twice: a callout and a section, a header and a footer | Duplicate | Keep the one where the reader acts |
+   | "Request", "ticket" and "submission" for one thing | Drifting terms | One term per thing on the whole page; different things keep different names (a request, an order) |
+   | "3x faster", "Trusted by 120+ teams", any figure the brief and the data don't give | Made-up number | Delete it; a sample figure is labelled as a sample |
+   | A tile, counter or total the reader does nothing with ("148 requests this quarter") | Decoration made of numbers | Delete it; keep the count that starts work ("3 waiting for you") |
+   | "No data", "Nothing here yet" | An empty state that answers nothing | Say what is empty, why if it isn't obvious, and the next step if there is one ("No requests sent back") |
    | `relation: known`, `auto_renew`, `true` in labels | A field name | "Worked with before", "Renews automatically", "Yes" |
    | A pill or badge above the heading ("Pilot", "Beta", "Live", "Active") | Status as decoration | A sentence where the status changes something ("Pilot: 40 people have access; ask Dana if you don't") |
    | A badge or dot for a normal, permanent state; animation on a static page | Fake telemetry | Nothing; animate only while work runs |
-   | "Meet X", taglines, "unlock", "supercharge", "seamless", "empower" | Marketing voice | Name the thing; say what it does |
+   | "Meet X", taglines, "X, not Y" lines, clever headings, "unlock", "supercharge", "seamless", "empower" | Marketing voice | Name the thing; say what it does |
    | Helper text that repeats its button; a disabled button labelled with an instruction | Restated label | Keep the action label; the reason sits next to the disabled control |
 
-4. **Report what you left out.** When you hand the page over, add one line listing the brief's facts
+4. **If no design skill ran on this page in this session, clear the visual tells too.** First open
+   the project's design rules: `DESIGN.md`, a theme or tokens file, a brand guide. A tell they ask
+   for stays as it is and is named in the report. The rest go:
+
+   | On the page | Do instead |
+   |---|---|
+   | A small label above the heading | The heading alone |
+   | 01, 02, 03 before sections that are not steps in order | The section headings alone |
+   | An emoji or a sparkle as an icon | No icon, or one from the page's own icon set |
+   | A thick coloured left border on a callout or card | Plain text, or the page's normal border |
+   | A gradient, glow or pulsing dot | A flat colour from the page's palette |
+   | A card inside a card | One level of card; spacing separates the rest |
+
+5. **Report what you left out.** When you hand the page over, add one line listing the brief's facts
    you kept off the page and why, so the user can put any of them back:
    "Kept off the page: client-side processing (built in, not stated), Azure tenant and InfoSec
    approval (no reader decision depends on them)."
@@ -79,5 +96,5 @@ gradients) belong to a design skill such as impeccable.
 - **Dropping help because the brief didn't spell it out.** An example question or a sample input is
   help, not a claim about the product: write it, and name it in the report as made up so the user
   can swap it for a real one.
-- **Skipping the report.** The report in step 4 is how the user overrules a cut; without it a useful
+- **Skipping the report.** The report in step 5 is how the user overrules a cut; without it a useful
   fact disappears silently.
