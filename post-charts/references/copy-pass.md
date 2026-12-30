@@ -2,8 +2,8 @@
 
 The read of every word on screen before the user sees the storyboard: the ui-copy-check skill's
 pass, run on `words.md` (`stills.mjs` writes one next to each sheet), with a clip's reader and
-kinds of text in place of a page's. Load ui-copy-check and follow its four steps with the
-substitutions below.
+kinds of text in place of a page's. Load ui-copy-check and follow its steps with the
+substitutions below. Skip its step on visual tells: a clip's look comes from this skill's template.
 
 ## The brief and the reader
 
