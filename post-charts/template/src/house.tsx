@@ -101,17 +101,30 @@ export const Paper: React.FC<{ children: React.ReactNode }> = ({ children }) => 
   </AbsoluteFill>
 );
 
+// Words over a full 3D shot (shot.tsx): light ink, since such films are dark. A bright film: inks={C}.
+export const STAGE = { ink: "#FBF4E4", grey: "#AEBACB" };
+type Stage = { stage?: React.ReactNode; inks?: { ink: string; grey: string } };
+// The shot hides the paper with its bar: draw the bar again over it.
+const Under: React.FC<{ stage?: React.ReactNode; ink: string }> = ({ stage, ink }) =>
+  stage ? (
+    <>
+      {stage}
+      <div style={{ position: "absolute", left: 72, top: 56, width: 96, height: 10, background: ink }} />
+    </>
+  ) : null;
+
 // A scene's frame: the title states the finding (coloured words are the legend), the sub gives
 // the units, the source sits at the foot. Content goes between, from about y = 340 to 950.
-export const Frame: React.FC<{ title: React.ReactNode; sub?: React.ReactNode; source?: string; children: React.ReactNode }> = ({ title, sub, source, children }) => (
-  <AbsoluteFill style={{ fontFamily: SANS, color: C.ink }}>
+export const Frame: React.FC<{ title: React.ReactNode; sub?: React.ReactNode; source?: string; children?: React.ReactNode } & Stage> = ({ title, sub, source, children, stage, inks = stage ? STAGE : C }) => (
+  <AbsoluteFill style={{ fontFamily: SANS, color: inks.ink }}>
+    <Under stage={stage} ink={inks.ink} />
     <div style={{ position: "absolute", left: 72, top: 88, width: 936 }}>
       <div data-role="title" style={{ fontSize: 52, lineHeight: 1.16 }}>{title}</div>
-      {sub ? <div data-role="sub" style={{ marginTop: 14, fontSize: 30, lineHeight: 1.35, color: C.grey }}>{sub}</div> : null}
+      {sub ? <div data-role="sub" style={{ marginTop: 14, fontSize: 30, lineHeight: 1.35, color: inks.grey }}>{sub}</div> : null}
     </div>
     {children}
     {source ? (
-      <div data-check-skip="" data-role="source" style={{ position: "absolute", left: 72, top: 984, width: 936, fontSize: 23, lineHeight: 1.3, color: C.grey }}>
+      <div data-check-skip="" data-role="source" style={{ position: "absolute", left: 72, top: 984, width: 936, fontSize: 23, lineHeight: 1.3, color: inks.grey }}>
         {source}
       </div>
     ) : null}
@@ -122,14 +135,15 @@ export const Frame: React.FC<{ title: React.ReactNode; sub?: React.ReactNode; so
 // author's words (no finding, no number needed), a sub with what the clip covers, one picture of
 // the subject drawn from real material (children: content from about y = 440 to 920) and where
 // that material comes from at the foot. check.mjs fails a clip whose frame 0 is not a Cover.
-export const Cover: React.FC<{ title: React.ReactNode; sub?: React.ReactNode; source: string; children: React.ReactNode }> = ({ title, sub, source, children }) => (
-  <AbsoluteFill data-cover="" style={{ fontFamily: SANS, color: C.ink }}>
+export const Cover: React.FC<{ title: React.ReactNode; sub?: React.ReactNode; source: string; children?: React.ReactNode } & Stage> = ({ title, sub, source, children, stage, inks = stage ? STAGE : C }) => (
+  <AbsoluteFill data-cover="" style={{ fontFamily: SANS, color: inks.ink }}>
+    <Under stage={stage} ink={inks.ink} />
     <div style={{ position: "absolute", left: 72, top: 96, width: 936 }}>
       <div data-role="title" style={{ fontSize: 62, lineHeight: 1.12, fontWeight: 600 }}>{title}</div>
-      {sub ? <div data-role="sub" style={{ marginTop: 22, fontSize: 32, lineHeight: 1.35, color: C.grey }}>{sub}</div> : null}
+      {sub ? <div data-role="sub" style={{ marginTop: 22, fontSize: 32, lineHeight: 1.35, color: inks.grey }}>{sub}</div> : null}
     </div>
     {children}
-    <div data-check-skip="" data-role="source" style={{ position: "absolute", left: 72, top: 984, width: 936, fontSize: 23, lineHeight: 1.3, color: C.grey }}>
+    <div data-check-skip="" data-role="source" style={{ position: "absolute", left: 72, top: 984, width: 936, fontSize: 23, lineHeight: 1.3, color: inks.grey }}>
       {source}
     </div>
   </AbsoluteFill>

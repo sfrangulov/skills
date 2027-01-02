@@ -1,0 +1,102 @@
+/// A ready model (or several) on a white ground, the camera passes around it. No words: Remotion sets them.
+/// Any size works: the group is scaled to 2 units, so the camera and the lights below always fit.
+namespace bloodshot.model
+
+/// A model file, its place on the floor in the model's own units (metres) and its turn in radians.
+priv struct Item { file: str, x: f32, z: f32, turn: f32 }
+priv const ITEMS: [Item; 1] = [
+    Item { file: "models/chair.glb", x: 0.0, z: 0.0, turn: 0.4 }
+]
+priv const LENGTH_MS: u64 = 4000  // the scene in timeline.json has the same length
+
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+
+priv struct Piece { parts: Vec<bloodshot.GlbInstance3D>, place: bloodshot.Transform3D }
+
+pub struct Show {
+    priv pieces: Vec<Piece>
+    priv fit: bloodshot.Transform3D
+    priv tall: f32                // height of the group after the fit, at most 2
+    priv sweep: bloodshot.MeshId
+    priv panel: bloodshot.MeshId
+}
+
+impl bloodshot.Painter for Show {
+    fn draw(r: Show, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut view: ui.View<bloodshot.PreviewMsg>) {
+        view.stack("root", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v => () }
+        let k = ui.clamp01(bloodshot.secs(sample.t_ns) * 1000.0 / LENGTH_MS.to_f32())
+        // The camera passes around the group from a little left to a little right, to the last frame.
+        // Nearer or farther: 6.5. Higher in the frame (room for a cover's title): raise the aim's y.
+        let a = -0.32 + 0.50 * k
+        let eye = v(6.5 * std.f32.sin(a), r.tall * 0.5 + 1.5, 6.5 * std.f32.cos(a))
+        let aim = v(0.0, r.tall * 0.5, 0.0)
+        stage.scene3d.begin(bloodshot.Camera3D {
+            eye, target: aim, fov_y_deg: 24.0, focus_distance: aim.sub(eye).length(), lens_radius: 0.01
+        }, bloodshot.Trace3D {
+            spp: 48u32, bounces: 6u32, sample_key: .Some(7u64)
+            environment: v(0.75, 0.75, 0.75), zenith: v(0.85, 0.85, 0.85), exposure: 1.7
+        })
+        // White and neutral: <Shot paper /> turns this ground into the clip's paper.
+        stage.scene3d.instance(r.sweep, bloodshot.Transform3D {}, bloodshot.Material3D {
+            albedo: v(0.90, 0.90, 0.90), roughness: 0.9, specular_weight: 0.0
+        })
+        for piece in r.pieces {
+            for inst in piece.parts {
+                // The colours come from the file. A part without one: pick it by inst.part.material_name.
+                let own = inst.part.material
+                stage.scene3d.instance(inst.part.mesh, r.fit.compose(piece.place.compose(inst.world)), bloodshot.Material3D {
+                    fuzz_weight: own.fuzz_weight * 0.25, ..own
+                })
+            }
+        }
+        stage.scene3d.area_light(r.panel, v(-4.5, 5.5, 4.0), v(0.0, 0.8, 0.0), v(0.0, 1.0, 0.0), 2.6, 2.6, v(150.0, 142.0, 132.0))
+        stage.scene3d.area_light(r.panel, v(5.0, 3.5, 3.0), v(0.0, 0.8, 0.0), v(0.0, 1.0, 0.0), 2.4, 2.4, v(18.0, 20.0, 23.0))
+    }
+}
+
+priv fn film() -> bloodshot.Scene<Show> needs { std.sys.Fs } fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let pieces: Vec<Piece> = []
+    let lo = v(1.0e9, 1.0e9, 1.0e9)
+    let hi = v(-1.0e9, -1.0e9, -1.0e9)
+    for item in ITEMS {
+        let parts = bloodshot.load_gltf_file(mut g, item.file)?
+        let place = bloodshot.Transform3D.at(v(item.x, 0.0, item.z)).yaw(item.turn)
+        for inst in parts {
+            let (a, b) = bloodshot.mesh_bounds(g.mesh(inst.part.mesh)?)
+            let world = place.compose(inst.world)
+            for c in 0..8 {
+                let p = world.point(v(if c % 2 == 0 { a.x } else { b.x }, if c / 2 % 2 == 0 { a.y } else { b.y }, if c / 4 == 0 { a.z } else { b.z }))
+                lo = v(std.f32.min(lo.x, p.x), std.f32.min(lo.y, p.y), std.f32.min(lo.z, p.z))
+                hi = v(std.f32.max(hi.x, p.x), std.f32.max(hi.y, p.y), std.f32.max(hi.z, p.z))
+            }
+        }
+        pieces.push(Piece { parts: move parts, place })
+    }
+    let size = hi.sub(lo)
+    let s = 2.0 / std.f32.max(size.x, std.f32.max(size.y, size.z))
+    let show = Show {
+        pieces: move pieces, tall: size.y * s
+        fit: bloodshot.Transform3D.at(v(-(lo.x + hi.x) * 0.5 * s, -lo.y * s, -(lo.z + hi.z) * 0.5 * s)).scaled(s, s, s)
+        sweep: g.add(bloodshot.Mesh3D.cyclorama(60.0, 24.0, -9.0, 5.0, 20.0)), panel: g.add(bloodshot.Mesh3D.panel())
+    }
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Show")
+    seq.seek(bloodshot.ms(LENGTH_MS))
+    bloodshot.Scene<Show> {
+        title: "Model", duration_ns: bloodshot.ms(LENGTH_MS), rig: move show, geometry: move g
+        // The content box of a Frame. A full-frame shot is 1080 x 1080.
+        spec: bloodshot.CanvasSpec.hd1080p60().with_size_px(bloodshot.EvenPx(936u32), bloodshot.EvenPx(610u32))
+        tl: seq.compile_timeline()?, audio: []
+    }
+}
+
+pub fn main() -> u8 {
+    // FilmHost alone is enough, also for reading files.
+    provide { bloodshot.FilmHost } {
+        let scene = try { film()? } catch {
+            e => { std.sys.Stdio.eprintln("model: ${e.detail}"); return 1u8 }
+        }
+        bloodshot.run_cli(scene)
+    }
+}

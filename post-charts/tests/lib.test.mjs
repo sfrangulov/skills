@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { factsNumbers, numbersIn, readTimeline, wordsSheet } from "../scripts/lib.mjs";
+import { fileHash, factsNumbers, filmTexts, numbersIn, readTimeline, shots, wordsSheet } from "../scripts/lib.mjs";
 
 test("numbers are read the way each language writes them", () => {
   assert.deepEqual([...numbersIn("1058 команд, 7,6 из 10, около 40 тысяч, 2,6 %", "ru")].sort(), ["10", "1058", "2.6", "40", "40000", "7.6"].sort());
@@ -76,4 +76,29 @@ test("words.md lists each settled frame's words in the order the clip plays", ()
   assert.doesNotMatch(md, /not settled/);
   // no sub or source on a frame that has none
   assert.doesNotMatch(md.slice(md.indexOf("## 2.")), /- sub:|- source:/);
+});
+
+test("a film's own words come with pixels, places and the frames they stay", () => {
+  const run = (text, y, more = {}) => ({ text, rect: { x: 36, y, w: 100, h: 20 }, visible_rect: { x: 36, y, w: 100, h: 20 }, alpha: 1, rgba: [251, 244, 228, 255], size_pt: 27, ...more });
+  const frame = (...runs) => ({ viewport: { scale: 2 }, runs });
+  const texts = filmTexts([frame(run("Ёлка", 30), run("тень", 90, { alpha: 0.2 })), frame(run("Ёлка", 30)), frame(run("Ёлка", 60)), frame(), frame(run("Ёлка", 30))]);
+  assert.deepEqual(
+    texts.map((t) => [t.text, t.box[1], t.from, t.to]),
+    [["Ёлка", 60, 0, 1], ["Ёлка", 120, 2, 2], ["Ёлка", 60, 4, 4]], // it moved, left and came back: three stays
+  );
+  assert.deepEqual([texts[0].px, texts[0].color, texts[0].box], [54, "rgb(251, 244, 228)", [72, 60, 272, 100]]);
+});
+
+test("a shot is stale once its film was edited after the render", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "post-charts-"));
+  assert.deepEqual(shots(dir), []); // a clip without 3D has none
+  for (const d of ["films", "src/shots", "public/shots"]) fs.mkdirSync(path.join(dir, d), { recursive: true });
+  const film = path.join(dir, "films/tree.blood");
+  fs.writeFileSync(film, "namespace bloodshot.tree\n");
+  fs.writeFileSync(path.join(dir, "src/shots/tree.json"), JSON.stringify({ film: "tree", draft: true, source: fileHash(film) }));
+  assert.deepEqual(shots(dir), [{ film: "tree", draft: true, stale: false, missing: true }]);
+  fs.writeFileSync(path.join(dir, "public/shots/tree.mp4"), "");
+  fs.appendFileSync(film, "// edited\n");
+  assert.deepEqual(shots(dir), [{ film: "tree", draft: true, stale: true, missing: false }]);
+  fs.rmSync(dir, { recursive: true });
 });

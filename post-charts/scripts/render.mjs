@@ -9,13 +9,13 @@
 //   gif       Post-ru -> out/SLUG-ru.gif  810 px, 15 fps; only for places that take no video
 //
 // Renders only a state that passed check.mjs: it compares the fingerprint of src/, public/ and
-// facts.md with the one a clean check left. Exit 0 all files made and verified, 1 a file failed
+// facts.md with the one a clean check left. Refuses 3D shots that are still drafts. Exit 0 all files made and verified, 1 a file failed
 // verification, 2 an error.
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { npx, passedFile, readTimeline, sourceHash } from "./lib.mjs";
+import { npx, passedFile, readTimeline, shots, sourceHash } from "./lib.mjs";
 
 const args = process.argv.slice(2);
 const opt = (name) => {
@@ -34,6 +34,10 @@ if (!dir || !name) fail("usage: node scripts/render.mjs DIR --name SLUG [--only 
 if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) fail(`--name ${name}: use lowercase latin letters, digits and hyphens`);
 const tl = readTimeline(dir);
 const only = (opt("--only") ?? [tl.langs.includes("ru") ? "telegram" : null, tl.langs.includes("en") ? "linkedin" : null].filter(Boolean).join(",")).split(",").filter(Boolean);
+
+const drafts = shots(dir).filter((s) => s.draft);
+if (drafts.length)
+  fail(`draft 3D shots: ${drafts.map((s) => s.film).join(", ")}`, `node ${path.join(import.meta.dirname, "shot.mjs")} ${dir} ${drafts[0].film} --final, then run check.mjs again`);
 
 const passed = fs.existsSync(passedFile(dir)) ? fs.readFileSync(passedFile(dir), "utf8") : null;
 if (passed !== sourceHash(dir)) {

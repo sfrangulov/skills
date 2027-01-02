@@ -1,4 +1,4 @@
-// Shared by stills.mjs, check.mjs and render.mjs.
+// Shared by stills.mjs, check.mjs, render.mjs and shot.mjs.
 import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -81,6 +81,50 @@ export const contactSheet = (pngs, file, colsIn) => {
   const r = spawnSync("ffmpeg", ["-v", "error", "-y", ...inputs, "-filter_complex", graph, "-map", map, "-frames:v", "1", file]);
   void rows;
   return r.status === 0 ? file : null;
+};
+
+// ---- 3D shots -----------------------------------------------------------------------------
+// shot.mjs renders films/NAME.blood to public/shots/NAME.mp4 and describes it in src/shots/NAME.json.
+export const filmSource = (dir, film) => path.join(dir, "films", `${film}.blood`);
+export const fileHash = (file) => (fs.existsSync(file) ? crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex").slice(0, 16) : null);
+// Every shot of the project: is it still a draft, and was its film edited after the render?
+export const shots = (dir) => {
+  const d = path.join(dir, "src/shots");
+  if (!fs.existsSync(d)) return [];
+  return fs
+    .readdirSync(d)
+    .filter((f) => f.endsWith(".json"))
+    .sort()
+    .map((f) => JSON.parse(fs.readFileSync(path.join(d, f), "utf8")))
+    .map((m) => ({ film: m.film, draft: m.draft, stale: fileHash(filmSource(dir, m.film)) !== m.source, missing: !fs.existsSync(path.join(dir, "public/shots", `${m.film}.mp4`)) }));
+};
+
+// The words a film draws itself, from `--dump-layout --json` of every frame: one entry per text
+// with the frames it stays on screen unchanged. Sizes and places in pixels of the film.
+export const filmTexts = (frames) => {
+  const open = new Map();
+  const out = [];
+  frames.forEach((f, i) => {
+    const k = f.viewport.scale;
+    const now = new Map();
+    for (const r of f.runs ?? []) {
+      if (!r.text.trim() || r.alpha * (r.rgba[3] / 255) < 0.5) continue;
+      const b = r.visible_rect ?? r.rect;
+      const t = { text: r.text, px: Math.round(r.size_pt * k * 10) / 10, color: `rgb(${r.rgba.slice(0, 3).join(", ")})`, box: [b.x, b.y, b.x + b.w, b.y + b.h].map((v) => Math.round(v * k)) };
+      now.set(JSON.stringify(t), t);
+    }
+    for (const [key, t] of now) {
+      const o = open.get(key);
+      if (o) o.to = i;
+      else {
+        const entry = { ...t, from: i, to: i };
+        open.set(key, entry);
+        out.push(entry);
+      }
+    }
+    for (const key of [...open.keys()]) if (!now.has(key)) open.delete(key);
+  });
+  return out;
 };
 
 // ---- privacy ------------------------------------------------------------------------------

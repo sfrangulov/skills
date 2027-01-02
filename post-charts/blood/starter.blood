@@ -1,0 +1,84 @@
+/// Starter: TOTAL blocks on a table, LIT of them rise and take the accent colour one by one.
+/// A picture without words: Remotion sets the title, the labels and the source over or around it.
+/// Paths are read from the project folder (films/data.txt, models/chair.glb).
+namespace bloodshot.starter
+
+priv const TOTAL: u64 = 97        // from the post: what one block stands for goes into the sub
+priv const LIT: u64 = 50          // from the post
+priv const COLS: u64 = 14
+priv const FIRST: f32 = 0.5       // s, the first block rises; frame 0 already shows the whole table
+priv const SPREAD: f32 = 2.2      // s, from the first to the last block
+priv const LENGTH_MS: u64 = 5000  // the scene in timeline.json has the same length
+
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+priv fn mix3(a: bloodshot.V3, b: bloodshot.V3, k: f32) -> bloodshot.V3 { a.mul(1.0 - k).add(b.mul(k)) }
+priv fn glide(t: f32, at: f32, dur: f32) -> f32 {
+    bloodshot.ease_at(bloodshot.Ease.Bezier { x1: 0.45, y1: 0.0, x2: 0.15, y2: 1.0 }, ui.clamp01((t - at) / dur))
+}
+
+// Everything heavy is built once in film() and only placed in draw().
+pub struct Table {
+    priv block: bloodshot.MeshId
+    priv sweep: bloodshot.MeshId
+    priv panel: bloodshot.MeshId
+}
+
+impl bloodshot.Painter for Table {
+    // A pure function of the time: no clock, no randomness without a seed, no state between frames.
+    fn draw(r: Table, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut view: ui.View<bloodshot.PreviewMsg>) {
+        view.stack("root", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v => () }
+        let t = bloodshot.secs(sample.t_ns)
+        // The camera moves through the whole shot: a still camera at the end reads as a stall.
+        let k = ui.clamp01(t / 5.0)
+        let eye = mix3(v(-4.6, 12.5, 18.5), v(4.0, 11.5, 18.5), k)
+        let aim = v(0.0, 0.2, 0.3)
+        let far = aim.sub(eye).length()
+        stage.scene3d.begin(bloodshot.Camera3D {
+            eye, target: aim, fov_y_deg: 30.0, focus_distance: far, lens_radius: 0.05
+        }, bloodshot.Trace3D {
+            spp: 48u32, bounces: 4u32, sample_key: .Some(7u64)
+            environment: v(0.48, 0.48, 0.48), zenith: v(0.54, 0.54, 0.54), exposure: 1.55
+        })
+        stage.scene3d.instance(r.sweep, bloodshot.Transform3D {}, bloodshot.Material3D {
+            albedo: v(0.88, 0.88, 0.88), roughness: 0.9, specular_weight: 0.0
+        })
+        for i in 0..TOTAL {
+            let x = (i % COLS).to_f32() - (COLS - 1).to_f32() * 0.5
+            let z = (i / COLS).to_f32() - ((TOTAL - 1) / COLS).to_f32() * 0.5
+            let up = if i < LIT { glide(t, FIRST + SPREAD * i.to_f32() / LIT.to_f32(), 0.5) } else { 0.0 }
+            stage.scene3d.instance(r.block, bloodshot.Transform3D.at(v(x, 0.25 + 0.55 * up, z)).scaled(0.78, 0.5 + 1.1 * up, 0.78), bloodshot.Material3D {
+                albedo: mix3(v(0.42, 0.38, 0.35), v(0.60, 0.006, 0.05), up), roughness: 0.38
+            })
+        }
+        // One broad key light from the upper left, a weak fill from the right.
+        stage.scene3d.area_light(r.panel, v(-9.0, 12.0, 6.0), v(0.0, 0.0, 0.0), v(0.0, 1.0, 0.0), 6.0, 6.0, v(900.0, 820.0, 720.0))
+        stage.scene3d.area_light(r.panel, v(11.0, 7.0, 5.0), v(0.0, 0.0, 0.0), v(0.0, 1.0, 0.0), 5.0, 5.0, v(120.0, 135.0, 160.0))
+    }
+}
+
+priv fn film() -> bloodshot.Scene<Table> fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let table = Table {
+        block: g.add(bloodshot.Mesh3D.slab_segs(v(1.0, 1.0, 1.0), 0.07, 2))
+        sweep: g.add(bloodshot.Mesh3D.cyclorama(90.0, 40.0, -16.0, 8.0, 30.0))
+        panel: g.add(bloodshot.Mesh3D.panel())
+    }
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Rise")
+    seq.seek(bloodshot.ms(LENGTH_MS))
+    bloodshot.Scene<Table> {
+        title: "Starter", duration_ns: bloodshot.ms(LENGTH_MS), rig: move table, geometry: move g
+        // The content box of a Frame. A full-bleed shot is 1080 x 1080.
+        spec: bloodshot.CanvasSpec.hd1080p60().with_size_px(bloodshot.EvenPx(936u32), bloodshot.EvenPx(610u32))
+        tl: seq.compile_timeline()?, audio: []
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        let scene = try { film()? } catch {
+            e => { std.sys.Stdio.eprintln("starter: ${e.detail}"); return 1u8 }
+        }
+        bloodshot.run_cli(scene)
+    }
+}

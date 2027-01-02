@@ -14,8 +14,12 @@
 //   ! text outside the frame's 24 px margin, two texts overlapping, a title over three lines
 //   ! more than two text-led scenes: over 18 words in a scene's body (title, sub, source, axis
 //     labels, numbers and repeats of the same label not counted); a chart scene's words are labels
+//   ○ words over a 3D shot with bright spots right behind them: contrast alone does not show it
 //   ○ a palette other than ft: fine only if the user asked for it
+// Text over a 3D shot is measured against the picture's own pixels. Words a film draws itself are
+// checked too, except for their right edge and overlaps: its layout only estimates widths.
 // Not caught: text over a chart's shapes. Look at the sheets, every language.
+//   ! a 3D shot whose film was edited after its render, or whose video is missing
 //   ! an empty first frame (the preview in Telegram and LinkedIn)
 //   ! a first frame that is not a Cover with its title
 //   ! a clip over 35 s
@@ -25,7 +29,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { contactSheet, denylist, denylistFile, factsNumbers, npx, numbersIn, passedFile, privacyFindings, readTimeline, renderFrames, sourceHash, wordsSheet } from "./lib.mjs";
+import { contactSheet, denylist, denylistFile, factsNumbers, npx, numbersIn, passedFile, privacyFindings, readTimeline, renderFrames, shots, sourceHash, wordsSheet } from "./lib.mjs";
 
 const args = process.argv.slice(2);
 const opt = (name) => {
@@ -65,6 +69,13 @@ if (tsc.status !== 0) {
 }
 console.log("● types");
 
+for (const s of shots(dir)) {
+  const again = `node ${path.join(import.meta.dirname, "shot.mjs")} ${dir} ${s.film} ${s.draft ? "--draft" : "--final"}`;
+  if (s.missing) problem(`3D shot ${s.film}: public/shots/${s.film}.mp4 is missing`, again);
+  else if (s.stale) problem(`3D shot ${s.film}: films/${s.film}.blood changed after its render`, again);
+  else console.log(s.draft ? `○ 3D shot ${s.film} is a draft: render.mjs will ask for --final` : `● 3D shot ${s.film}`);
+}
+
 if (tl.seconds > 35) problem(`the clip is ${tl.seconds.toFixed(1)} s`, "keep it under ~30 s: merge or drop a scene");
 else console.log(`● length ${tl.seconds.toFixed(1)} s`);
 
@@ -75,6 +86,8 @@ const textLed = new Map(); // scene id -> most body words in any language
 const bodyWords = (items) => [...new Set(items.filter((x) => x.role === "body" && !x.tick && !x.texture).map((x) => x.text.trim()))].flatMap((t) => t.match(/[\p{L}][\p{L}\p{N}'’.-]*/gu) ?? []).length;
 const middleOf = (s) => s.start + Math.round((s.settled - s.start) / 2);
 const onScreen = new Set();
+const BUSY = 45;
+const busy = new Set();
 const core = ([l, t, r, b]) => ({ l: l + 1, r: r - 1, t: t + (b - t) * 0.22, b: b - (b - t) * 0.22 });
 const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
 const short = (s) => (s.length > 48 ? `${s.slice(0, 45)}…` : s);
@@ -109,6 +122,7 @@ for (const lang of langs) {
         const missing = [...numbersIn(x.text, lang)].filter((n) => !known.has(n));
         if (missing.length) problem(`${where}: ${missing.join(", ")} in «${short(x.text)}» is not in the post or facts.md`, "use the post's number, or add a row to facts.md with its source");
       }
+      if (x.busy > BUSY) busy.add(`${where}: «${short(x.text)}»`);
       if (!x.texture) {
         const floor = x.tick ? 20 : 22;
         if (x.px < floor) problem(`${where}: «${short(x.text)}» is ${x.px} px`, `make it ${floor} px or more: a phone shows the 1080 frame about 390 pt wide`);
@@ -117,7 +131,7 @@ for (const lang of langs) {
         if (x.contrast < need) problem(`${where}: «${short(x.text)}» has contrast ${x.contrast.toFixed(1)}:1`, `make it ${need}:1 or more on the paper: a darker colour, or larger text`);
       }
       const [l, t, rr, b] = x.box;
-      if (l < 24 || t < 24 || rr > tl.width - 24 || b > tl.height - 24) problem(`${where}: «${short(x.text)}» runs outside the frame (${x.box.join(", ")})`, "move it in or shorten it: keep 24 px from every edge");
+      if (l < 24 || t < 24 || (!x.film && rr > tl.width - 24) || b > tl.height - 24) problem(`${where}: «${short(x.text)}» runs outside the frame (${x.box.join(", ")})`, "move it in or shorten it: keep 24 px from every edge");
     }
     const scene = tl.scenes.find((s) => s.settled === f);
     if (scene) textLed.set(scene.id, Math.max(textLed.get(scene.id) ?? 0, bodyWords(here)));
@@ -127,7 +141,7 @@ for (const lang of langs) {
     if (titleLines > 3) problem(`${where}: the title runs to ${titleLines} lines`, "shorten it to two lines, three at most: a long title pushes the sub onto the chart");
     for (let i = 0; i < here.length; i++)
       for (let j = i + 1; j < here.length; j++)
-        if (here[i].lines.some((a) => here[j].lines.some((b) => hit(core(a), core(b))))) problem(`${where}: «${short(here[i].text)}» overlaps «${short(here[j].text)}»`, "move one of them: overlapping text cannot be read");
+        if (!here[i].film && !here[j].film && here[i].lines.some((a) => here[j].lines.some((b) => hit(core(a), core(b))))) problem(`${where}: «${short(here[i].text)}» overlaps «${short(here[j].text)}»`, "move one of them: overlapping text cannot be read");
   }
 
   const pngs = tl.scenes.map((s) => r.files.get(s.settled)).filter(Boolean);
@@ -139,6 +153,7 @@ for (const lang of langs) {
 }
 
 console.log(`○ words in each scene's body (over ${BODY_WORDS} makes it text-led, two such scenes at most): ${[...textLed].map(([id, n]) => `${id} ${n}`).join(", ")}`);
+for (const b of busy) console.log(`○ ${b} lies over bright spots of the shot: look at it at full size, move the words or the camera if it is hard to read`);
 const led = [...textLed].filter(([, n]) => n > BODY_WORDS);
 if (led.length > 2)
   problem(
